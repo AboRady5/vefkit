@@ -84,6 +84,15 @@ function sameContent(a: string, b: string): boolean {
   return readFileSync(a).equals(readFileSync(b));
 }
 
+/** The error for a path the walk cannot get at, with the system's code kept for callers that look at it. */
+function unreadable(abs: string, err: NodeJS.ErrnoException): NodeJS.ErrnoException {
+  const code = err.code ?? "error";
+  const why = code === "EACCES" || code === "EPERM" ? "this user is not allowed in; check the permissions of the folder" : err.message;
+  const out: NodeJS.ErrnoException = new Error(`cannot read ${abs} (${code}): ${why}, or leave the path out with "exclude"`);
+  out.code = code;
+  return out;
+}
+
 /** Walks a folder in name order, reporting kept files to `onFile` and everything left out to `skipped`. */
 export function walkSource(
   root: string,
@@ -91,8 +100,12 @@ export function walkSource(
   maxFileSize: number,
   onFile: (rel: string, abs: string, size: number, mtimeMs: number) => void,
   skipped: SkippedEntry[],
-  /** when given, a folder that cannot be listed is reported here and the walk goes on; otherwise it throws */
-  onUnreadableDir?: (rel: string, err: NodeJS.ErrnoException) => void,
+  /**
+   * When given, a folder that cannot be listed, or a file in a folder that can
+   * be listed but not entered (`kind` "file"), is reported here and the walk
+   * goes on; otherwise it throws an error that names the path.
+   */
+  onUnreadableDir?: (rel: string, err: NodeJS.ErrnoException, kind: "dir" | "file") => void,
   /**
    * Enforce the hard excludes that config cannot override (see HARD_EXCLUDES).
    * On by default: any caller that walks a folder has to opt out deliberately,
@@ -122,8 +135,8 @@ export function walkSource(
     try {
       entries = readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
     } catch (err) {
-      if (!onUnreadableDir) throw err;
-      onUnreadableDir(relDir, err as NodeJS.ErrnoException);
+      if (!onUnreadableDir) throw unreadable(dir, err as NodeJS.ErrnoException);
+      onUnreadableDir(relDir, err as NodeJS.ErrnoException, "dir");
       return;
     }
     for (const entry of entries) {
@@ -156,7 +169,15 @@ export function walkSource(
         visit(abs, rel);
         continue;
       }
-      const stat = lstatSync(abs);
+      let stat;
+      try {
+        stat = lstatSync(abs);
+      } catch (err) {
+        // the folder lists its names but does not let this user in (mode 644, say)
+        if (!onUnreadableDir) throw unreadable(abs, err as NodeJS.ErrnoException);
+        onUnreadableDir(rel, err as NodeJS.ErrnoException, "file");
+        continue;
+      }
       if (stat.size > maxFileSize) {
         skipped.push({ rel, reason: `larger than ${formatSize(maxFileSize)} (${formatSize(stat.size)})` });
         continue;

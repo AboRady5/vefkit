@@ -31,6 +31,10 @@ release notes can credit its author.
   kept out of the commit. They were counted as copied and never reached git.
 - `vefkit archive` in a folder inside a larger repo applies `allowSecrets` to
   the staged files and uses the right area in the commit message.
+- `vefkit scan` and `vefkit lint` no longer stop at a folder that lists its
+  files but cannot be entered (mode `644`): `scan` lists those files as not
+  checked and scans the rest. `vefkit archive` still stops there, with a
+  message that names the path instead of a raw `EACCES … lstat`.
 - `vefkit init` refuses a folder that contains its archive target or is that
   target, such as `vefkit init .`. `archive` could never run with that config.
 - `vefkit scan` lists a folder it cannot enter as not checked. It stopped with

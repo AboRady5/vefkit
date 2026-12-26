@@ -805,3 +805,29 @@ test(
     }
   },
 );
+
+test(
+  "a folder that lists its files but cannot be entered: those files are not checked, the rest is scanned",
+  { skip: process.platform === "win32" || process.getuid?.() === 0 ? "needs mode bits that apply to this user" : false },
+  async () => {
+    const dir = fixture();
+    const closed = path.join(dir, "notes", "deep");
+    writeFileSync(path.join(dir, "notes", "found.md"), `token: ${FAKE_TOKEN}\n`);
+    chmodSync(closed, 0o644);
+    try {
+      const whole = await run(dir, ["notes"]);
+      const text = whole.lines.join("\n");
+      assert.equal(whole.code, 1, text);
+      assert.match(text, /found\.md/);
+      assert.match(text, /deep\/plan\.md\s+\(could not read \(EACCES\)\)/);
+      assert.doesNotMatch(text, /permission denied/);
+
+      // named directly, the same file is listed and the other path is still scanned
+      const direct = await run(dir, [path.join("notes", "deep", "plan.md"), path.join("notes", "clean.md")]);
+      assert.equal(direct.code, 0, direct.lines.join("\n"));
+      assert.match(direct.lines.join("\n"), /1 path not checked/);
+    } finally {
+      chmodSync(closed, 0o755);
+    }
+  },
+);

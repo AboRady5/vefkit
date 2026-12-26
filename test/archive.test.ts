@@ -1386,3 +1386,36 @@ test("an archive in a folder of a larger repo uses paths relative to that folder
   assert.equal(result.commit?.message, "notes: sync 2 files (+2 ~0 -0)");
   assert.deepEqual(git("ls-files", "inner").split("\n"), ["inner/notes/ideas.md", "inner/notes/sample.md"]);
 });
+
+test(
+  "walkSource: a file in a folder that cannot be entered is named in the error, or reported and passed over",
+  { skip: process.platform === "win32" || process.getuid?.() === 0 ? "needs mode bits that apply to this user" : false },
+  () => {
+    const folder = path.join(root, "walk-closed");
+    write(path.join(folder, "open/a.md"), "a\n");
+    write(path.join(folder, "closed/b.md"), "b\n");
+    const closed = path.join(folder, "closed");
+    chmodSync(closed, 0o644);
+    try {
+      const matcher = createExcludeMatcher([], []);
+      // archive passes no handler: it stops, and the message says which path and why
+      assert.throws(
+        () => walkSource(folder, matcher, 1024 * 1024, () => {}, []),
+        (err: NodeJS.ErrnoException) => {
+          assert.equal(err.code, "EACCES");
+          assert.ok(err.message.startsWith(`cannot read ${path.join(closed, "b.md")} (EACCES): this user is not allowed in`), err.message);
+          assert.doesNotMatch(err.message, /lstat/);
+          return true;
+        },
+      );
+      // scan and lint pass one: the file is reported and the walk goes on
+      const kept: string[] = [];
+      const reported: string[] = [];
+      walkSource(folder, matcher, 1024 * 1024, (rel) => kept.push(rel), [], (rel, err, kind) => reported.push(`${kind} ${rel} ${err.code}`));
+      assert.deepEqual(kept, ["open/a.md"]);
+      assert.deepEqual(reported, ["file closed/b.md EACCES"]);
+    } finally {
+      chmodSync(closed, 0o755);
+    }
+  },
+);

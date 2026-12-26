@@ -261,7 +261,16 @@ export function scanPaths(
   for (const given of paths) {
     const abs = path.resolve(cwd, expandHome(given));
     // lstat on purpose: like `vefkit archive`, scan never follows a symlink
-    const stat = lstatSync(abs, { throwIfNoEntry: false });
+    let stat;
+    try {
+      stat = lstatSync(abs, { throwIfNoEntry: false });
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code;
+      if (code !== "EACCES" && code !== "EPERM") throw err;
+      // a folder above the path does not let this user in: say so by name and go on with the rest
+      result.skipped.push({ rel: display(abs), reason: readError(err) });
+      continue;
+    }
     if (!stat) throw new ConfigError(`path does not exist: ${given}`);
     if (stat.isSymbolicLink()) {
       result.skipped.push({ rel: display(abs), reason: "symlink" });
@@ -325,7 +334,7 @@ export function scanPaths(
           scanFile(file);
         },
         skipped,
-        (rel, err) => skipped.push({ rel: rel ? `${rel}/` : ".", reason: readError(err) }),
+        (rel, err, kind) => skipped.push({ rel: kind === "file" ? rel : rel ? `${rel}/` : ".", reason: readError(err) }),
         false,
         reasonForExclude,
         onExcludedDir,
