@@ -75,10 +75,12 @@ test("--help lists --force and writes nothing", async (t) => {
 });
 
 test("--force keeps the schema and uses supplied folders", async (t) => {
-  const dir = freshDir(t);
-  mkdirSync(path.join(dir, "notes"));
+  const root = freshDir(t);
+  const dir = path.join(root, "archive");
+  mkdirSync(dir);
+  mkdirSync(path.join(root, "notes"));
   writeFileSync(configFile(dir), "{}");
-  await runInit(dir, ["-f", "notes"]);
+  await runInit(dir, ["-f", "../notes"]);
   const config = JSON.parse(readFileSync(configFile(dir), "utf8"));
   assert.equal(config.$schema, CONFIG_SCHEMA_URL);
   assert.equal(config.archive.sources.length, 1);

@@ -167,3 +167,16 @@ test("init --help shows --preset example and completion lists preset names", asy
   assert.ok(lines.join("\n").includes("vefkit init --preset claude-code"));
   assert.deepEqual(initCommand.options.preset?.value, ["claude-code", "codex"]);
 });
+
+test("init refuses a folder that contains its archive target, or is that target", async () => {
+  const root = freshDir();
+  const repo = path.join(root, "archive");
+  mkdirSync(path.join(repo, "notes"), { recursive: true });
+  for (const folder of [".", "..", "", "notes"]) {
+    await assert.rejects(
+      initCommand.run({ argv: [folder], cwd: repo, log: () => {} }),
+      (err: Error) => err instanceof ConfigError && /cannot be archived into .*: one contains the other/.test(err.message),
+    );
+    assert.equal(existsSync(configFile(repo)), false);
+  }
+});

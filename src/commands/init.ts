@@ -55,6 +55,11 @@ function validatePreset(name: string): PresetName {
   throw new ConfigError(`unknown preset "${name}"; valid presets are ${PRESET_NAMES.join(", ")}.${hint}`);
 }
 
+function contains(parent: string, child: string): boolean {
+  const rel = path.relative(parent, child);
+  return rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel);
+}
+
 function folderSource(arg: string, cwd: string, home: string, sources: readonly StarterSource[]): StarterSource {
   const abs = path.resolve(cwd, expandHome(arg, home));
   if (!existsSync(abs)) throw new ConfigError(`source folder does not exist: ${arg}`);
@@ -72,6 +77,14 @@ function folderSource(arg: string, cwd: string, home: string, sources: readonly 
     );
   }
   checkClash(sources, to, arg);
+  // `vefkit archive` refuses a source and a target that contain each other
+  const target = path.resolve(cwd, to);
+  if (contains(abs, target) || contains(target, abs)) {
+    throw new ConfigError(
+      `${arg || '""'} cannot be archived into ${target}: one contains the other\n` +
+        `  run "vefkit init" in an archive repo outside the source folder`,
+    );
+  }
 
   const rel = path.relative(home, abs);
   const inHome = rel !== "" && !rel.startsWith("..") && !path.isAbsolute(rel);
