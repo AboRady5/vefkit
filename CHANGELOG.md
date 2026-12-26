@@ -35,6 +35,10 @@ release notes can credit its author.
 - Secret scan detects DigitalOcean personal access and OAuth tokens
   (`digitalocean-token`), covering the `dop_v1_`, `doo_v1_` and `dor_v1_`
   prefixes. By @miki8013 in #234.
+- Lint rule `mcp/unpinned-package`: a server started with `npx`, `pnpx`, `bunx`
+  or `uvx` and a package without an exact version runs whatever was published
+  last; the MCP guide on local server security says to install a specific
+  version.
 - A GitHub Action in this repository: `uses: VefkHQ/vefkit@<ref>` runs `scan`
   or `lint`, fails the step on a finding and shows it on its file and line in
   the pull request, redacted. It needs no token (#23).
@@ -87,10 +91,6 @@ release notes can credit its author.
   deep: the files past the limit are not loaded) and `mcp/deprecated-transport`
   (`"type": "sse"` in `.mcp.json`; Claude Code documents SSE as deprecated in
   favour of HTTP).
-- Lint rule `mcp/unpinned-package`: a server started with `npx`, `pnpx`, `bunx`
-  or `uvx` and a package without an exact version runs whatever was published
-  last; the MCP guide on local server security says to install a specific
-  version.
 
 ### Changed
 
