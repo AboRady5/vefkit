@@ -138,6 +138,9 @@ release notes can credit its author.
 - `vefkit doctor` no longer ends with `All good` under a note about unpushed
   commits or a missing upstream (it says `No errors, 1 note to look at.`, exit
   code still 0), and names a detached HEAD instead of asking for an upstream.
+- `vefkit lint` recognises `~/.claude/settings.json` as the user settings file
+  when the home folder is reached through a symlink, so
+  `settings/hook-command-not-found` no longer reports its commands.
 
 ### Security
 

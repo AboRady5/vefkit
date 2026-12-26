@@ -1,3 +1,4 @@
+import { realpathSync } from "node:fs";
 import path from "node:path";
 import { redactText } from "../../archive/secrets.js";
 import { closest } from "../../closest.js";
@@ -12,6 +13,18 @@ import { at, tree } from "./mcp.js";
  * reference: https://code.claude.com/docs/en/hooks. No command is ever run, and
  * none is printed in full, because it can hold a credential.
  */
+
+/** True for the home folder, also when HOME or the working folder goes through a symlink. */
+function isHome(folder: string, ctx: RuleContext): boolean {
+  const home = ctx.env.HOME ?? ctx.env.USERPROFILE;
+  if (!home) return false;
+  if (path.resolve(home) === folder) return true;
+  try {
+    return realpathSync(home) === realpathSync(folder);
+  } catch {
+    return false;
+  }
+}
 
 const SETTINGS = ["settings"] as const;
 const SOURCE = "https://code.claude.com/docs/en/hooks";
@@ -174,8 +187,7 @@ export const hookCommandNotFound: LintRule = {
   check(file, ctx: RuleContext) {
     const project = path.dirname(path.dirname(file.abs));
     // ~/.claude/settings.json applies to every project, so its paths belong to none in particular
-    const home = ctx.env.HOME ?? ctx.env.USERPROFILE;
-    if (home && path.resolve(home) === project) return [];
+    if (isHome(project, ctx)) return [];
     const findings: RuleFinding[] = [];
     for (const hook of hookObjects(file)) {
       const field = (name: string) => member(hook, name)?.value;
@@ -222,8 +234,7 @@ export const ignoredPermission: LintRule = {
     }
     // ~/.claude/settings.json is the user file: the modes apply there
     const project = path.dirname(path.dirname(file.abs));
-    const home = ctx.env.HOME ?? ctx.env.USERPROFILE;
-    if (home && path.resolve(home) === project) return [];
+    if (isHome(project, ctx)) return [];
     if (PROJECT_IGNORED_MODES.includes(mode.value)) {
       return [at(file, mode.start, `permissions.defaultMode "${shown}" is ignored in a project or local settings file; set it in ~/.claude/settings.json or pass --permission-mode`)];
     }

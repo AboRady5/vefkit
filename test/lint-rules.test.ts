@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -401,4 +401,22 @@ test("mcp/unpinned-package reads the package from the launcher's arguments", asy
   assert.equal(launchedPackage("node", ["pkg"]), undefined);
   for (const spec of ["pkg@1.2.3", "@s/pkg@1.2.3", "pkg@2.0.0-beta.1", "pkg==0.9.1", "pkg@v1.2.3"]) assert.ok(isPinned(spec), spec);
   for (const spec of ["pkg", "@s/pkg", "pkg@latest", "pkg@^1.2.0", "pkg@~1.2", "pkg@1", "pkg>=1.0", "pkg@next", "pkg==1.*"]) assert.ok(!isPinned(spec), spec);
+});
+
+test("the settings rules know the user settings file when HOME is a symlink", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "vefkit-lint-"));
+  const real = path.join(dir, "real");
+  const link = path.join(dir, "link");
+  mkdirSync(path.join(real, ".claude"), { recursive: true });
+  writeFileSync(
+    path.join(real, ".claude", "settings.json"),
+    JSON.stringify({ permissions: { defaultMode: "auto" }, hooks: { Stop: [{ hooks: [{ type: "command", command: "./a.sh" }] }] } }),
+  );
+  symlinkSync(real, link, "junction"); // a junction needs no extra rights on Windows
+  const files = discover(["."], real).files;
+  for (const id of ["settings/ignored-permission", "settings/hook-command-not-found"]) {
+    const rule = LINT_RULES.find((r) => r.id === id)!;
+    const run = (HOME: string) => runRules(files, enabled(rule), [rule], { env: { HOME }, exists: () => false }).length;
+    assert.deepEqual([run(real), run(link), run(path.join(dir, "other"))], [0, 0, 1], id);
+  }
 });
