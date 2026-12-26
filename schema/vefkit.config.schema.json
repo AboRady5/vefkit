@@ -337,6 +337,13 @@
                 "array"
               ]
             },
+            "settings/hook-matcher-ignored": {
+              "description": "A hook group sets a matcher on an event without matcher support, so the hook runs on every occurrence. Default: warning.",
+              "type": [
+                "string",
+                "array"
+              ]
+            },
             "settings/hook-command-not-found": {
               "description": "A hook command is a path in the project that does not exist (names on PATH and absolute paths are not checked). Default: warning.",
               "type": [

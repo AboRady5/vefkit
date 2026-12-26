@@ -148,6 +148,39 @@ export const hookSchema: LintRule = {
 };
 
 /** The hooks that sit where they belong; anything else is for `settings/hook-schema`. */
+/** Events whose row in the matcher table reads "no matcher support": they fire on every occurrence. */
+export const EVENTS_WITHOUT_MATCHER = [
+  "UserPromptSubmit", "PostToolBatch", "Stop", "TeammateIdle", "TaskCreated", "TaskCompleted",
+  "WorktreeCreate", "WorktreeRemove", "MessageDisplay", "CwdChanged",
+] as const;
+
+export const hookMatcherIgnored: LintRule = {
+  id: "settings/hook-matcher-ignored",
+  severity: "warning",
+  description: "A hook group sets a matcher on an event without matcher support, so the hook runs on every occurrence",
+  rationale:
+    "A matcher on an event without matcher support is silently ignored: a hook written to run for one case runs for all of them.",
+  source: SOURCE,
+  checkedAt: "2026-12-26",
+  kinds: SETTINGS,
+  check(file) {
+    const hooks = member(tree(file) ?? undefined, "hooks")?.value;
+    if (hooks?.type !== "object") return [];
+    const findings: RuleFinding[] = [];
+    for (const { key, value: groups } of hooks.members) {
+      if (!(EVENTS_WITHOUT_MATCHER as readonly string[]).includes(key) || groups.type !== "array") continue;
+      for (const group of groups.items) {
+        if (group.type !== "object") continue;
+        const matcher = member(group, "matcher")?.value;
+        // "" and "*" mean "every occurrence", which is what happens anyway
+        if (matcher?.type !== "string" || matcher.value === "" || matcher.value === "*") continue;
+        findings.push(at(file, matcher.start, `${key} has no matcher support: "${redactText(matcher.value)}" is ignored and these hooks run on every ${key}`));
+      }
+    }
+    return findings;
+  },
+};
+
 function hookObjects(file: LintFile): ObjectNode[] {
   const isObject = (node: JsonNode): node is ObjectNode => node.type === "object";
   const items = (node: JsonNode | undefined) => (node?.type === "array" ? node.items.filter(isObject) : []);
@@ -242,4 +275,4 @@ export const ignoredPermission: LintRule = {
   },
 };
 
-export const SETTINGS_RULES: readonly LintRule[] = [hookSchema, hookCommandNotFound, ignoredPermission];
+export const SETTINGS_RULES: readonly LintRule[] = [hookSchema, hookMatcherIgnored, hookCommandNotFound, ignoredPermission];

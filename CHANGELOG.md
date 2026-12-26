@@ -51,6 +51,9 @@ release notes can credit its author.
   or `uvx` and a package without an exact version runs whatever was published
   last; the MCP guide on local server security says to install a specific
   version.
+- Lint rule `settings/hook-matcher-ignored`: a `matcher` on a hook event
+  without matcher support (`Stop`, `UserPromptSubmit` and eight more) is
+  silently ignored, so the hook runs on every occurrence.
 - A GitHub Action in this repository: `uses: VefkHQ/vefkit@<ref>` runs `scan`
   or `lint`, fails the step on a finding and shows it on its file and line in
   the pull request, redacted. It needs no token (#23).

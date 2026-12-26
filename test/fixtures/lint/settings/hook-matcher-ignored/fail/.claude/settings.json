@@ -1,0 +1,10 @@
+{
+  "hooks": {
+    "Stop": [{ "matcher": "Bash", "hooks": [{ "type": "command", "command": "node" }] }],
+    "UserPromptSubmit": [
+      { "matcher": "deploy|release", "hooks": [{ "type": "command", "command": "node" }] },
+      { "hooks": [{ "type": "command", "command": "node" }] }
+    ],
+    "CwdChanged": [{ "matcher": "src/.*", "hooks": [{ "type": "command", "command": "node" }] }]
+  }
+}

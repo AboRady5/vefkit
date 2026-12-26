@@ -1,0 +1,21 @@
+{
+  "hooks": {
+    "PreToolUse": [{ "matcher": "Bash", "hooks": [{ "type": "command", "command": "node" }] }],
+    "PostToolUse": [{ "matcher": "Edit|Write", "hooks": [{ "type": "command", "command": "node" }] }],
+    "SessionStart": [{ "matcher": "startup", "hooks": [{ "type": "command", "command": "node" }] }],
+    "SessionEnd": [{ "matcher": "clear", "hooks": [{ "type": "command", "command": "node" }] }],
+    "Notification": [{ "matcher": "permission_prompt", "hooks": [{ "type": "command", "command": "node" }] }],
+    "SubagentStop": [{ "matcher": "Explore", "hooks": [{ "type": "command", "command": "node" }] }],
+    "PreCompact": [{ "matcher": "manual", "hooks": [{ "type": "command", "command": "node" }] }],
+    "FileChanged": [{ "matcher": ".env|package.json", "hooks": [{ "type": "command", "command": "node" }] }],
+    "StopFailure": [{ "matcher": "rate_limit", "hooks": [{ "type": "command", "command": "node" }] }],
+    "Elicitation": [{ "matcher": "notes", "hooks": [{ "type": "command", "command": "node" }] }],
+    "Stop": [
+      { "hooks": [{ "type": "command", "command": "node" }] },
+      { "matcher": "", "hooks": [{ "type": "command", "command": "node" }] },
+      { "matcher": "*", "hooks": [{ "type": "command", "command": "node" }] }
+    ],
+    "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "node" }] }],
+    "FutureEvent": [{ "matcher": "x", "hooks": [{ "type": "command", "command": "node" }] }]
+  }
+}
