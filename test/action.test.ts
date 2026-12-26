@@ -87,3 +87,17 @@ test("action.yml installs the version of this release and passes inputs through 
   assert.doesNotMatch(text.slice(text.indexOf("      run:")), /\$\{\{/);
   assert.ok(!files.some((entry) => entry.startsWith("action")), "the action is not part of the npm package");
 });
+
+test("action: a run that found no file says so", (t) => {
+  const root = mkdtempSync(path.join(tmpdir(), "vefkit-action-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const { code, out } = runAction({ VEFKIT_PATH: root });
+  assert.equal(code, 0);
+  assert.match(out[0]!, /^::warning title=vefkit%3A nothing checked::No file was found to scan\. Run actions\/checkout/);
+});
+
+test("action: an option and its value on one line are refused with the right spelling", () => {
+  assert.throws(() => readInputs({ VEFKIT_VERSION: "0.2.0", VEFKIT_ARGS: "--exclude docs/" }), /one option per line.*write --exclude=docs\//);
+  // a space inside the value is fine
+  assert.ok(readInputs({ VEFKIT_VERSION: "0.2.0", VEFKIT_ARGS: "--exclude=my docs/" }).argv.includes("--exclude=my docs/"));
+});

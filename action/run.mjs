@@ -53,6 +53,9 @@ export function readInputs(env) {
   const args = lines(env.VEFKIT_ARGS ?? "");
   const refused = args.find((arg) => REFUSED.includes(arg.split("=")[0] ?? ""));
   if (refused) throw new Error(`"args" cannot contain ${refused.split("=")[0]}`);
+  // an option and its value on one line reach the command as one unknown option
+  const joined = args.map((arg) => /^(--[a-z-]+)\s+(.+)$/.exec(arg)).find(Boolean);
+  if (joined) throw new Error(`"args" takes one option per line, with its value after "=": write ${joined[1]}=${joined[2]}`);
   if (args.includes("--")) throw new Error(`"args" cannot contain --; use "path" for files and folders`);
   const paths = lines(env.VEFKIT_PATH ?? "");
   return { command, version, argv: [command, "--format", "json", ...args, "--", ...(paths.length ? paths : ["."])] };
@@ -88,6 +91,9 @@ export function describe(command, report) {
     ...report.unscanned.map((/** @type {any} */ u) =>
       annotation("warning", { file: u.file, title: "vefkit: not checked", message: `Not checked for secrets: ${u.reason}` }),
     ),
+    ...(report.scanned + report.skipped === 0
+      ? [annotation("warning", { title: "vefkit: nothing checked", message: "No file was found to scan. Run actions/checkout before this step, or check the path input." })]
+      : []),
     ...report.notices.map((/** @type {any} */ n) => annotation("warning", { title: "vefkit", message: typeof n === "string" ? n : JSON.stringify(n) })),
     `vefkit scan: findings ${report.secrets.length}, files scanned ${report.scanned}, skipped ${report.skipped}`,
   ];
