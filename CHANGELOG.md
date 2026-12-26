@@ -21,6 +21,9 @@ release notes can credit its author.
 - `vefkit lint`: new rule `skill/listing-truncated` (warning) reports when the
   combined `description` and `when_to_use` text exceeds 1,536 characters (closes
   #254). By @daichunghy in #269.
+- `vefkit init --preset <name>` adds a session preset source (`claude-code` or
+  `codex`) to the generated config, repeatable and mixable with folders (closes
+  #263). By @daichunghy in #270.
 - Secret scan detects Azure Storage account keys in connection strings
   (`azure-storage-key`: `AccountKey=` and an 88-character base64 key); the
   published key of the storage emulator is not reported. By @mahabub407 in #258.
@@ -97,9 +100,6 @@ release notes can credit its author.
   deep: the files past the limit are not loaded) and `mcp/deprecated-transport`
   (`"type": "sse"` in `.mcp.json`; Claude Code documents SSE as deprecated in
   favour of HTTP).
-- `vefkit init --preset <name>` adds a session preset source (`claude-code` or
-  `codex`) to the generated config, repeatable and mixable with folders (closes
-  #263). By @daichunghy in #270.
 
 ### Changed
 
