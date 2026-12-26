@@ -38,6 +38,12 @@ release notes can credit its author.
 - GitHub Action: `-h` written inside a group of short flags (`args: -vh`) is
   refused with the same message as `-h`, instead of failing later with `not
   valid JSON`.
+- Secret scan: `generic-secret` no longer reports the name of a header,
+  variable or stored secret, or a path to one (`SECRET_KEY_HEADER =
+  "x-secret-key-name"`, `secret_name = "prod/db/primary-credentials"`); the
+  name must end in such a word and the value must be plain words with no digit.
+  `url-credentials` no longer reports the bare word `password` in
+  `user:password@host`.
 - A config file that cannot be opened is reported as `cannot be read` with the
   system's error code, not as `is not valid JSON`.
 - `vefkit init` refuses a folder that contains its archive target or is that

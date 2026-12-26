@@ -589,6 +589,13 @@ start of a line, after `;`, `|`, `&`, a quote, `run:` or `RUN`, with `sudo`,
 `env`, a path or `docker exec` in front. A container called `mysql` in
 `docker run --name mysql -p3306:3306` or a file called `mysql.c` is not one.
 
+`generic-secret` leaves out a value that only points at a secret: under a name
+that ends in `name`, `header`, `label`, `field`, `param`, `path`, `file`, `env`,
+`var` or `ref`, a value made of plain words joined by `-`, `_`, `/`, `.` or `:`
+(`SECRET_KEY_HEADER = "x-secret-key-name"`, `secret_name = "prod/db/primary"`).
+A value with a digit, or the same value under another name, is still reported.
+`url-credentials` leaves out the bare word `password` (`user:password@host`).
+
 `url-query-secret` finds a credential in the query string of an `http(s)` URL
 (`?api_key=…`, `access_token`, `auth_token`, `client_secret`, `token`,
 `secret`, `password`), 16 characters or more. Other parameter names

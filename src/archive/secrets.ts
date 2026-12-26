@@ -390,6 +390,8 @@ export const SECRET_RULES: readonly SecretRule[] = [
     description: "Password inside a URL",
     regex: /\b[a-z][a-z0-9+.-]{0,31}:\/\/[^\s:/@'"]+:([^\s:/@'"]{6,})@[^\s/'"]+/gi,
     group: 1,
+    // the word itself, as documentation writes it: scheme://user:password@host
+    accept: (value) => !/^(?:password|passwd|passphrase)$/i.test(value),
   },
   {
     // Backticks quote a template string in code but also any word in Markdown
@@ -503,6 +505,15 @@ function looksLikeReference(value: string): boolean {
 const DIGEST_NAME = /(?:hash|sha1|sha256|sha512|md5|digest|checksum|fingerprint)(?:_?hex)?$/i;
 /** Hex in one case, at the lengths of MD5, SHA-1, SHA-256 and SHA-512. */
 const DIGEST_VALUE = /^(?:[0-9a-f]{32}|[0-9a-f]{40}|[0-9a-f]{64}|[0-9a-f]{128}|[0-9A-F]{32}|[0-9A-F]{40}|[0-9A-F]{64}|[0-9A-F]{128})$/;
+/**
+ * Names that say the value points at a secret and is not one: the name of a
+ * header, of a variable, of a stored secret, or a path to it. As with digests
+ * the word must end the name (`secret_name`, not `NAME_SECRET`).
+ */
+const POINTER_WORDS = "name|header|label|field|param|path|file|env|var|ref";
+const POINTER_NAME = new RegExp(`(?:[_.-](?:${POINTER_WORDS}|${POINTER_WORDS.toUpperCase()})|${POINTER_WORDS.replace(/\b[a-z]/g, (c) => c.toUpperCase())})$`);
+/** Words of letters only, joined by separators: `x-secret-key-name`, `prod/db/primary-credentials`. No digit anywhere. */
+const POINTER_VALUE = /^[./]{0,2}[A-Za-z]+(?:[-_/.:][A-Za-z]+)+$/;
 const UUID_VALUE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
@@ -514,6 +525,7 @@ const UUID_VALUE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 function looksLikeDigestOrId(match: string, value: string): boolean {
   const name = /^[A-Za-z0-9_.-]*/.exec(match)?.[0] ?? "";
   if (DIGEST_NAME.test(name) && DIGEST_VALUE.test(value)) return true;
+  if (POINTER_NAME.test(name) && POINTER_VALUE.test(value)) return true;
   return /(?:_id|Id)$/.test(name) && UUID_VALUE.test(value);
 }
 

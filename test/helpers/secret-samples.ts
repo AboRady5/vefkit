@@ -410,16 +410,44 @@ export const RULE_SAMPLES: Record<string, RuleSamples> = {
     ],
   },
   "url-credentials": {
-    match: ["DATABASE_URL=" + "postgres://" + "admin:" + rep(MIXED, 12) + "@" + "db.internal:5432/app"],
+    match: [
+      "DATABASE_URL=" + "postgres://" + "admin:" + rep(MIXED, 12) + "@" + "db.internal:5432/app",
+      // only the bare word is documentation; anything added to it is a password
+      "postgres://" + "app:" + "password123" + "@" + "db.internal/shop",
+      "redis://" + "default:" + "passwordpassword" + "@" + "cache:6379",
+    ],
     noMatch: [
+      "postgres://" + "user:" + "password" + "@" + "localhost:5432/app",
+      "mysql://" + "root:" + "PASSWORD" + "@" + "db.internal/shop",
+      "amqp://" + "guest:" + "passwd" + "@" + "rabbit:5672",
       "https://" + "admin@" + "example.com/path",
       "postgres://" + "admin:" + rep(MIXED, 4) + "@" + "db.internal:5432/app",
       UUID,
     ],
   },
   "generic-secret": {
-    match: [`const apiKey = "${rep(MIXED, 32)}";`, `"client_secret": "${rep(MIXED, 24)}"`],
+    match: [
+      `const apiKey = "${rep(MIXED, 32)}";`,
+      `"client_secret": "${rep(MIXED, 24)}"`,
+      // a name that ends in "name", "header" or "path" does not excuse a key-shaped value,
+      // and the word must end the name
+      `secret_name = "${rep(MIXED, 24)}"`,
+      `TOKEN_HEADER = "${rep(MIXED, 32)}"`,
+      `NAME_SECRET = "correct-horse-battery-staple"`,
+      `HEADER_TOKEN = "x-upstream-auth-token"`,
+      `api_key_name = "sk-live-abcd1234efgh5678"`,
+      `client_secret = "words-only-but-a-real-secret"`,
+      `secret_env = "prod_db_pass_2026"`,
+    ],
     noMatch: [
+      // the name of a header, a variable or a stored secret, or a path to one
+      `const SECRET_KEY_HEADER = "x-secret-key-name";`,
+      `secret_name = "prod/db/primary-credentials"`,
+      `"tokenHeader": "x-upstream-auth-token"`,
+      `password_file: "/run/secrets/database-password"`,
+      `token_path = "secret/data/prod/deploy-token"`,
+      `secretRef: "kube-system/registry-pull-secret"`,
+      `SECRET_LABEL="app.kubernetes.io/managed-by"`,
       `apiKey = "your_api_key_goes_here"`,
       `token = '\${SECRET_FROM_VAULT_NAME}'`,
       `"apiKeyHelper": "/usr/local/bin/fetch-anthropic-key.sh"`,
