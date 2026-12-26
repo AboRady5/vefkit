@@ -147,7 +147,6 @@ export const hookSchema: LintRule = {
   },
 };
 
-/** The hooks that sit where they belong; anything else is for `settings/hook-schema`. */
 /** Events whose row in the matcher table reads "no matcher support": they fire on every occurrence. */
 export const EVENTS_WITHOUT_MATCHER = [
   "UserPromptSubmit", "PostToolBatch", "Stop", "TeammateIdle", "TaskCreated", "TaskCompleted",
@@ -181,6 +180,7 @@ export const hookMatcherIgnored: LintRule = {
   },
 };
 
+/** The hooks that sit where they belong; anything else is for `settings/hook-schema`. */
 function hookObjects(file: LintFile): ObjectNode[] {
   const isObject = (node: JsonNode): node is ObjectNode => node.type === "object";
   const items = (node: JsonNode | undefined) => (node?.type === "array" ? node.items.filter(isObject) : []);
