@@ -1,6 +1,6 @@
 {
   "name": "vefkit",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Copy Claude Code sessions and AI notes into your own git repo, with a secret scan before anything is copied. Never pushes unless you ask.",
   "author": {
     "name": "VEFK HQ",

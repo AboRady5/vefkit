@@ -842,7 +842,7 @@ framework, add this to `.pre-commit-config.yaml`:
 ```yaml
 repos:
   - repo: https://github.com/VefkHQ/vefkit
-    rev: v0.2.0
+    rev: v0.2.1
     hooks:
       - id: vefkit-scan
 ```
@@ -885,8 +885,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: VefkHQ/vefkit@main   # the action ships after v0.2.0; pin the release that has it
-      - uses: VefkHQ/vefkit@main
+      - uses: VefkHQ/vefkit@v0.2.1
+      - uses: VefkHQ/vefkit@v0.2.1
         with:
           command: lint            # CLAUDE.md, AGENTS.md, skills and .mcp.json
 ```

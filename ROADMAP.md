@@ -13,6 +13,7 @@ around AI-assisted work, ships on its own, and shares the same config file
 | --- | --- | --- |
 | v0.1.0 | `vefkit archive`, `vefkit init` | on npm |
 | v0.2.0 | `scan`, `lint`, `doctor`, `index`, `rules`, `completion`, session pages for five agents, hardening | on npm as [`@vefkhq/vefkit`](https://www.npmjs.com/package/@vefkhq/vefkit) |
+| v0.2.1 | a GitHub Action, `scan --staged`, `scan -`, `init --preset`, more secret and lint rules, Windows fixes | on npm |
 | next | open issues in the [v0.1.x](https://github.com/VefkHQ/vefkit/milestone/1) and [v0.2](https://github.com/VefkHQ/vefkit/milestone/2) milestones | in progress |
 | later | ideas below, `vefkit fleet`, `vefkit docs` | not scheduled |
 

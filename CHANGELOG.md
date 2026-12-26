@@ -9,6 +9,8 @@ release notes can credit its author.
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-27
+
 ### Added
 
 - `vefkit lint`: new rule `settings/ignored-permission` (warning) reports a

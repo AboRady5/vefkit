@@ -1,6 +1,6 @@
 {
   "name": "@vefkhq/vefkit",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Archive Claude Code and Codex sessions and AI notes into your own git repo as Markdown, with a secret scan before anything is copied. Also scans folders for API keys and lints CLAUDE.md, AGENTS.md, SKILL.md and .mcp.json. Zero dependencies.",
   "license": "MIT",
   "author": "VEFK HQ (https://github.com/VefkHQ)",
