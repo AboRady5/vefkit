@@ -479,9 +479,16 @@ export async function loadConfig(cwd: string, explicit?: string): Promise<Vefkit
   const file = findConfigFile(cwd, explicit);
   let raw: unknown;
   if (file.endsWith(".json")) {
+    let text: string;
+    try {
+      text = readFileSync(file, "utf8");
+    } catch (err) {
+      // not a JSON problem: the file is there but this user cannot open it, or it is a folder
+      throw new ConfigError(`${file} cannot be read (${(err as NodeJS.ErrnoException).code ?? "error"}): check the file's permissions`);
+    }
     try {
       // Windows editors and PowerShell redirects save UTF-8 with a BOM; JSON.parse rejects it.
-      raw = JSON.parse(readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
+      raw = JSON.parse(text.replace(/^\uFEFF/, ""));
     } catch (err) {
       throw new ConfigError(`${file} is not valid JSON: ${(err as Error).message}`);
     }

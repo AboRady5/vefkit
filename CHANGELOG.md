@@ -35,6 +35,8 @@ release notes can credit its author.
   files but cannot be entered (mode `644`): `scan` lists those files as not
   checked and scans the rest. `vefkit archive` still stops there, with a
   message that names the path instead of a raw `EACCES … lstat`.
+- A config file that cannot be opened is reported as `cannot be read` with the
+  system's error code, not as `is not valid JSON`.
 - `vefkit init` refuses a folder that contains its archive target or is that
   target, such as `vefkit init .`. `archive` could never run with that config.
 - `vefkit scan` lists a folder it cannot enter as not checked. It stopped with

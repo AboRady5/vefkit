@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -235,4 +235,16 @@ test("vefkit.config.json is used and a JavaScript config next to it is ignored",
   );
   assert.equal((await loadConfig(dir)).archive?.sources[0]?.to, "out");
   assert.equal(existsSync(marker), false);
+});
+
+test("a config file that cannot be opened is reported as unreadable, not as invalid JSON", async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "vefkit-config-unreadable-"));
+  // a folder where the file should be fails the same way on every system, with no mode bits needed
+  mkdirSync(path.join(dir, "vefkit.config.json"));
+  await assert.rejects(loadConfig(dir, "vefkit.config.json"), (err: Error) => {
+    assert.ok(err instanceof ConfigError);
+    assert.match(err.message, /vefkit\.config\.json cannot be read \(E[A-Z]+\): check the file's permissions$/);
+    assert.doesNotMatch(err.message, /not valid JSON/);
+    return true;
+  });
 });
