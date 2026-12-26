@@ -162,7 +162,7 @@ export const agentsTooLarge: LintRule = {
     if (file.rel.split("/").at(-1) !== "AGENTS.md") return [];
 
     const max = limit(ctx.options, "maxBytes", DEFAULT_AGENTS_MAX_BYTES);
-    const size = Buffer.byteLength(file.text, "utf8");
+    const size = file.bytes ?? Buffer.byteLength(file.text, "utf8");
 
     if (size <= max) return [];
 
