@@ -1363,6 +1363,7 @@ vefkit index [options]   write INDEX.md at the archive root
   -c, --config <path>    config file (default: ./vefkit.config.json)
 
 vefkit init [folder...] [options]
+      --preset <name>     add a session preset source (claude-code, codex); repeatable
   -f, --force             overwrite an existing vefkit.config.json
                           Each folder becomes a source archived under its name.
 
