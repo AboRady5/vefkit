@@ -15,6 +15,9 @@ release notes can credit its author.
   `permissions.defaultMode` that is not a documented mode, or that is `auto` or
   `bypassPermissions` in a project or local settings file, where Claude Code
   ignores it. By @viftode4 in #272.
+- `vefkit lint`: `mcp/schema` now checks that a server `timeout` is a number in
+  milliseconds and at least 1000, catching seconds written by mistake (closes
+  #253). By @daichunghy in #268.
 - Secret scan detects Azure Storage account keys in connection strings
   (`azure-storage-key`: `AccountKey=` and an 88-character base64 key); the
   published key of the storage emulator is not reported. By @mahabub407 in #258.
@@ -91,9 +94,6 @@ release notes can credit its author.
   deep: the files past the limit are not loaded) and `mcp/deprecated-transport`
   (`"type": "sse"` in `.mcp.json`; Claude Code documents SSE as deprecated in
   favour of HTTP).
-- `vefkit lint`: `mcp/schema` now checks that a server `timeout` is a number in
-  milliseconds and at least 1000, catching seconds written by mistake (closes
-  #253). By @daichunghy in #268.
 
 ### Changed
 
