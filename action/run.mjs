@@ -16,6 +16,9 @@ const COMMANDS = ["scan", "lint"];
 /** Options that change what is printed or written; the action needs the JSON report and a read-only run. */
 const REFUSED = ["--format", "--fix", "--write-baseline", "--explain", "--help", "-h"];
 
+/** Short options of scan and lint that take a value; what follows one in the same word is the value. */
+const VALUE_FLAGS = ["e", "c"];
+
 /** @param {string} value */
 const lines = (value) => value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
 
@@ -53,6 +56,16 @@ export function readInputs(env) {
   const args = lines(env.VEFKIT_ARGS ?? "");
   const refused = args.find((arg) => REFUSED.includes(arg.split("=")[0] ?? ""));
   if (refused) throw new Error(`"args" cannot contain ${refused.split("=")[0]}`);
+  // short flags can be written together: -vh is -v and -h
+  const cluster = args.find((arg) => {
+    if (!/^-[A-Za-z]{2,}/.test(arg)) return false;
+    for (const letter of arg.slice(1)) {
+      if (VALUE_FLAGS.includes(letter)) return false; // the rest of the word is that option's value: -ehidden
+      if (REFUSED.includes(`-${letter}`)) return true;
+    }
+    return false;
+  });
+  if (cluster) throw new Error(`"args" cannot contain -h (found in ${cluster})`);
   // an option and its value on one line reach the command as one unknown option
   const joined = args.map((arg) => /^(--[a-z-]+)\s+(.+)$/.exec(arg)).find(Boolean);
   if (joined) throw new Error(`"args" takes one option per line, with its value after "=": write ${joined[1]}=${joined[2]}`);

@@ -101,3 +101,12 @@ test("action: an option and its value on one line are refused with the right spe
   // a space inside the value is fine
   assert.ok(readInputs({ VEFKIT_VERSION: "0.2.0", VEFKIT_ARGS: "--exclude=my docs/" }).argv.includes("--exclude=my docs/"));
 });
+
+test("action: -h is refused inside a group of short flags too, and a value that holds an h is not", () => {
+  for (const args of ["-vh", "-hv", "-nh"]) {
+    assert.throws(() => readInputs({ VEFKIT_VERSION: "0.2.0", VEFKIT_ARGS: args }), /"args" cannot contain -h \(found in -[a-z]+\)/, args);
+  }
+  for (const args of ["-v", "-ehidden", "-vehidden/", "-chere.json", "--exclude=-vh", "-e=h"]) {
+    assert.ok(readInputs({ VEFKIT_VERSION: "0.2.0", VEFKIT_ARGS: args }).argv.includes(args), args);
+  }
+});

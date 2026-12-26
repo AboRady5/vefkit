@@ -35,6 +35,9 @@ release notes can credit its author.
   files but cannot be entered (mode `644`): `scan` lists those files as not
   checked and scans the rest. `vefkit archive` still stops there, with a
   message that names the path instead of a raw `EACCES … lstat`.
+- GitHub Action: `-h` written inside a group of short flags (`args: -vh`) is
+  refused with the same message as `-h`, instead of failing later with `not
+  valid JSON`.
 - A config file that cannot be opened is reported as `cannot be read` with the
   system's error code, not as `is not valid JSON`.
 - `vefkit init` refuses a folder that contains its archive target or is that
