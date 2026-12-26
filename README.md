@@ -1397,6 +1397,14 @@ the local copy of the remote branch, without a network call), and a detached
 HEAD. With one of these notes the last line is `No errors, 1 note to look at.`
 instead of `All good.`; the exit code stays 0.
 
+It also looks at the folders where Claude Code and Codex keep their sessions
+(`~/.claude/projects` and `~/.codex/sessions`, or where `CLAUDE_CONFIG_DIR` and
+`CODEX_HOME` point). If the group or other users of the machine can get into
+one, `doctor` notes it and prints the `chmod` command that closes it. It reads
+the mode bits of the folders only: it opens no session, changes no permission,
+and the exit code stays 0. A folder that is private further up (a `~/.claude`
+with mode `700`) is not reported. The check is skipped on Windows.
+
 ```text
 ✓ Node 22.11.0
 ✓ git 2.47.1

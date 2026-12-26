@@ -5,6 +5,7 @@ import { parseArgs } from "node:util";
 import * as git from "../archive/git.js";
 import { ConfigError, expandHome, loadConfig, type VefkitConfig } from "../config.js";
 import { sessionLocations } from "../session-locations.js";
+import { openSessionFolders } from "../session-permissions.js";
 import type { Command, OptionSpec } from "./types.js";
 
 /** Oldest supported Node major version; the same as `engines.node` in package.json. */
@@ -24,10 +25,21 @@ export interface DoctorOptions {
   cwd: string;
   /** explicit config path (`--config`) */
   config?: string;
+  /** the home whose session folders get a permission check; left out, the check does not run */
+  home?: string;
+  /** environment for that check (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`); default none */
+  env?: NodeJS.ProcessEnv;
+  /** injected in tests; default `process.platform` */
+  platform?: string;
   /** injected in tests; default `process.versions.node` */
   nodeVersion?: string;
   /** injected in tests; default asks the installed git */
   gitVersion?: () => string | null;
+}
+
+/** A path as one word of a POSIX shell command. */
+function shellQuote(text: string): string {
+  return `'${text.replaceAll("'", `'\\''`)}'`;
 }
 
 function checkSource(from: string): DoctorCheck {
@@ -72,6 +84,18 @@ export async function runDoctor(options: DoctorOptions): Promise<DoctorCheck[]> 
       ? { status: "ok", label: `git ${gitFound}` }
       : { status: "fail", label: "git is not installed or not on PATH", hint: "install git: https://git-scm.com/downloads" },
   );
+
+  // Transcripts hold whatever was pasted into a session. Only the mode bits are read; nothing is changed.
+  if (options.home !== undefined) {
+    for (const { name, folder, open } of openSessionFolders(options.home, options.env ?? {}, options.platform)) {
+      checks.push({
+        status: "note",
+        attention: true,
+        label: `${name} sessions in ${folder} can be read by ${open.join(" and ")} on this machine`,
+        hint: `sessions can hold pasted secrets; closing the folder is enough to keep them to your user: chmod 700 ${shellQuote(folder)}`,
+      });
+    }
+  }
 
   let config: VefkitConfig;
   try {
@@ -161,7 +185,7 @@ A line that starts with "!" is advice and does not fail the command.`,
 
   options,
 
-  async run({ argv, cwd, log }) {
+  async run({ argv, cwd, log, home: givenHome }) {
     const { values } = parseArgs({
       args: argv,
       options,
@@ -193,7 +217,7 @@ A line that starts with "!" is advice and does not fail the command.`,
     }
     if (values.home !== undefined) throw new ConfigError("--home requires --sessions");
 
-    const checks = await runDoctor({ cwd, config: values.config });
+    const checks = await runDoctor({ cwd, config: values.config, home: givenHome ?? homedir(), env: process.env });
     for (const check of checks) {
       log(`${MARK[check.status]} ${check.label}`);
       if (check.hint) log(`    ${check.hint}`);

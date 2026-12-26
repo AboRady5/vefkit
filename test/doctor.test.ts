@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { doctorCommand, MIN_NODE_MAJOR, runDoctor } from "../src/commands/doctor.js";
 import { commands } from "../src/commands/index.js";
+import { openSessionFolders } from "../src/session-permissions.js";
 
 interface Setup {
   root: string;
@@ -30,7 +31,9 @@ function setup(sources?: { from: string; to: string }[], gitInit = true): Setup 
 
 async function runCommand(cwd: string, argv: string[] = []): Promise<{ code: number; lines: string[] }> {
   const lines: string[] = [];
-  const code = await doctorCommand.run({ argv, cwd, log: (line) => lines.push(line) });
+  // an empty home: the developer's own session folders are not test data
+  const home = mkdtempSync(path.join(tmpdir(), "vefkit-doctor-home-"));
+  const code = await doctorCommand.run({ argv, cwd, home, log: (line) => lines.push(line) });
   return { code, lines };
 }
 
@@ -184,4 +187,76 @@ test("doctor: notes a branch without an upstream, and commits that were not push
   assert.ok(detached.lines.some((l) => l.includes("git switch <branch>")));
   assert.ok(!detached.lines.some((l) => l.includes("git push -u")));
   assert.equal(detached.lines.at(-1), "No errors, 1 note to look at.");
+});
+
+/** A made-up home with session folders of the two tools, each folder with the given mode. */
+function sessionHome(modes: { home?: number; claude?: number; projects?: number; codex?: number; sessions?: number }): string {
+  const home = mkdtempSync(path.join(tmpdir(), "vefkit-doctor-perm-"));
+  const make = (dir: string, mode: number | undefined) => {
+    if (mode === undefined) return;
+    mkdirSync(dir, { recursive: true });
+    chmodSync(dir, mode);
+  };
+  make(path.join(home, ".claude"), modes.claude);
+  make(path.join(home, ".claude", "projects"), modes.projects);
+  make(path.join(home, ".codex"), modes.codex);
+  make(path.join(home, ".codex", "sessions"), modes.sessions);
+  chmodSync(home, modes.home ?? 0o755);
+  return home;
+}
+
+test("session folders: who besides the owner can get in is read from the mode bits on the way", { skip: process.platform === "win32" }, () => {
+  const open = (modes: Parameters<typeof sessionHome>[0]) => openSessionFolders(sessionHome(modes), {}).map((f) => `${f.name}: ${f.open.join("+")}`);
+
+  assert.deepEqual(open({ claude: 0o755, projects: 0o755, codex: 0o755, sessions: 0o755 }), ["Claude Code: group+others", "Codex: group+others"]);
+  assert.deepEqual(open({ claude: 0o755, projects: 0o750 }), ["Claude Code: group"]);
+  assert.deepEqual(open({ claude: 0o755, projects: 0o711 }), ["Claude Code: group+others"]);
+  assert.deepEqual(open({ claude: 0o751, projects: 0o755 }), ["Claude Code: group+others"]);
+  assert.deepEqual(open({ claude: 0o750, projects: 0o755 }), ["Claude Code: group"]);
+  // private somewhere on the way: nothing to say
+  assert.deepEqual(open({ claude: 0o755, projects: 0o700, codex: 0o755, sessions: 0o700 }), []);
+  assert.deepEqual(open({ claude: 0o700, projects: 0o755, codex: 0o700, sessions: 0o777 }), []);
+  assert.deepEqual(open({ home: 0o700, claude: 0o755, projects: 0o755 }), []);
+  // no folder, no tool, no note
+  assert.deepEqual(open({}), []);
+  assert.deepEqual(open({ claude: 0o755, codex: 0o755 }), []);
+});
+
+test("session folders: overrides are followed, symlinks and Windows are left alone", { skip: process.platform === "win32" }, () => {
+  const home = sessionHome({ claude: 0o755, projects: 0o755 });
+  assert.deepEqual(openSessionFolders(home, {}, "win32"), []);
+
+  const elsewhere = mkdtempSync(path.join(tmpdir(), "vefkit-doctor-codex-"));
+  mkdirSync(path.join(elsewhere, "sessions"));
+  chmodSync(path.join(elsewhere, "sessions"), 0o755);
+  const found = openSessionFolders(home, { CODEX_HOME: elsewhere, CLAUDE_CONFIG_DIR: path.join(home, "nowhere") });
+  assert.deepEqual(found.map((f) => [f.name, f.folder]), [["Codex", path.join(elsewhere, "sessions")]]);
+
+  const linked = sessionHome({ claude: 0o755 });
+  symlinkSync(path.join(home, ".claude", "projects"), path.join(linked, ".claude", "projects"));
+  assert.deepEqual(openSessionFolders(linked, {}), []);
+});
+
+test("doctor: notes a session folder others can read, says how to close it, and changes nothing", { skip: process.platform === "win32" }, async () => {
+  const { repo } = setup();
+  const home = sessionHome({ claude: 0o755, projects: 0o755 });
+  const projects = path.join(home, ".claude", "projects");
+  const lines: string[] = [];
+  const code = await doctorCommand.run({ argv: [], cwd: repo, home, log: (line) => lines.push(line) });
+
+  assert.equal(code, 0);
+  assert.ok(lines.includes(`! Claude Code sessions in ${projects} can be read by group and others on this machine`), lines.join("\n"));
+  assert.ok(lines.some((l) => l.endsWith(`chmod 700 '${projects}'`)));
+  assert.equal(lines.at(-1), "No errors, 1 note to look at.");
+  assert.equal(lstatSync(projects).mode & 0o777, 0o755);
+  assert.equal(lstatSync(path.join(home, ".claude")).mode & 0o777, 0o755);
+
+  // without a home the check does not run: a library caller's own folders are never looked at
+  const checks = await runDoctor({ cwd: repo });
+  assert.ok(!checks.some((c) => /sessions in/.test(c.label)));
+  // and a private folder brings back the ordinary last line
+  chmodSync(projects, 0o700);
+  const again: string[] = [];
+  await doctorCommand.run({ argv: [], cwd: repo, home, log: (line) => again.push(line) });
+  assert.ok(again.at(-1)!.startsWith("All good"));
 });

@@ -3,6 +3,8 @@ export interface CommandContext {
   argv: string[];
   cwd: string;
   log: (line: string) => void;
+  /** the user's home for a command that looks there (default `os.homedir()`); tests pass a folder of their own */
+  home?: string;
   /** standard input for a command that takes "-" (default process.stdin) */
   stdin?: AsyncIterable<Uint8Array | string>;
 }

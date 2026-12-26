@@ -9,6 +9,13 @@ release notes can credit its author.
 
 ## [Unreleased]
 
+### Added
+
+- `vefkit doctor` notes when the folders that hold Claude Code or Codex
+  sessions can be read by the group or by other users of the machine, and
+  prints the `chmod` command that closes them. It reads mode bits only, changes
+  nothing, keeps exit code 0 and is skipped on Windows.
+
 ## [0.2.1] - 2026-12-27
 
 ### Added
