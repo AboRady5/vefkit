@@ -10,7 +10,9 @@ release notes can credit its author.
 ## [Unreleased]
 
 ### Added
-
+- `vefkit lint`: new rule `memory/agents-too-large` (warning) reports an
+  `AGENTS.md` that exceeds Codex's default `project_doc_max_bytes` limit of
+  32 KiB. By @AboRady5 in #PR.
 - `vefkit doctor` notes when the folders that hold Claude Code or Codex
   sessions can be read by the group or by other users of the machine, and
   prints the `chmod` command that closes them. It reads mode bits only, changes
@@ -63,7 +65,6 @@ release notes can credit its author.
 ## [0.2.1] - 2026-12-27
 
 ### Added
-
 - `vefkit lint`: new rule `settings/ignored-permission` (warning) reports a
   `permissions.defaultMode` that is not a documented mode, or that is `auto` or
   `bypassPermissions` in a project or local settings file, where Claude Code
