@@ -1305,3 +1305,84 @@ test("environment-variable references and vefkit-allow entries do not block the 
   lines = [];
   assert.equal(runArchive(config, { dryRun: true }, log).status, "dry-run");
 });
+
+test("a file that became a folder in the source, and the way back, is archived", () => {
+  write(path.join(notes, "todo"), "file\n");
+  runArchive(config, {}, log);
+  rmSync(path.join(notes, "todo"));
+  write(path.join(notes, "todo/list.md"), "folder\n");
+  assert.equal(runArchive(config, {}, log).status, "committed");
+  assert.deepEqual(git("ls-files", "notes").split("\n"), ["notes/ideas.md", "notes/todo/list.md"]);
+
+  rmSync(path.join(notes, "todo"), { recursive: true });
+  write(path.join(notes, "todo"), "file again\n");
+  assert.equal(runArchive(config, {}, log).status, "committed");
+  assert.deepEqual(git("ls-files", "notes").split("\n"), ["notes/ideas.md", "notes/todo"]);
+  assert.equal(git("status", "--porcelain"), "");
+});
+
+test("a file that became a folder is archived with mirror: false too", () => {
+  const keep = { ...config, mirror: false };
+  write(path.join(notes, "todo"), "file\n");
+  runArchive(keep, {}, log);
+  rmSync(path.join(notes, "todo"));
+  write(path.join(notes, "todo/list.md"), "folder\n");
+  assert.equal(runArchive(keep, {}, log).status, "committed");
+  assert.deepEqual(git("ls-files", "notes").split("\n"), ["notes/ideas.md", "notes/todo/list.md"]);
+});
+
+test("a name that changes only in case keeps its content in the archive", () => {
+  write(path.join(notes, "Drafts/plan.md"), "plan\n");
+  runArchive(config, {}, log);
+  rmSync(path.join(notes, "ideas.md"));
+  write(path.join(notes, "Ideas.md"), "ideas\n");
+  rmSync(path.join(notes, "Drafts"), { recursive: true });
+  write(path.join(notes, "drafts/plan.md"), "plan\n");
+
+  // on a file system that ignores case the old name used to be deleted, and the file with it
+  assert.equal(runArchive(config, {}, log).status, "committed");
+  assert.deepEqual(git("ls-tree", "-r", "--name-only", "HEAD", "notes").split("\n"), ["notes/Ideas.md", "notes/drafts/plan.md"]);
+  assert.equal(readFileSync(path.join(repo, "notes/Ideas.md"), "utf8"), "ideas\n");
+  assert.equal(git("status", "--porcelain"), "");
+  assert.equal(runArchive(config, {}, log).status, "no-changes");
+});
+
+test("files staged by hand outside the archive folders stay out of the commit", () => {
+  write(path.join(repo, "mine.txt"), "mine\n");
+  git("add", "mine.txt");
+  assert.equal(runArchive(config, {}, log).status, "committed");
+  assert.equal(git("diff", "--cached", "--name-only"), "mine.txt");
+});
+
+test("an archive commit never concludes a merge that is in progress", () => {
+  runArchive(config, {}, log);
+  git("checkout", "-q", "-b", "other");
+  git("commit", "-q", "--allow-empty", "-m", "other");
+  git("checkout", "-q", "main");
+  git("merge", "-q", "--no-ff", "--no-commit", "other");
+  write(path.join(notes, "new.md"), "new\n");
+  assert.throws(() => runArchive(config, {}, log), GitError);
+  assert.ok(existsSync(path.join(repo, ".git/MERGE_HEAD")));
+});
+
+test("files that a .gitignore keeps out of the commit are named, also with --quiet", () => {
+  write(path.join(repo, ".gitignore"), "*.log\n");
+  write(path.join(notes, "run.log"), "log\n");
+  for (const quiet of [false, true]) {
+    lines = [];
+    runArchive(config, { quiet }, log);
+    const text = lines.join("\n");
+    assert.match(text, /! 1 file copied but not committed, because a \.gitignore rule matches:\n    ! notes\/run\.log/);
+  }
+});
+
+test("an archive in a folder of a larger repo uses paths relative to that folder", () => {
+  const inner = path.join(repo, "inner");
+  mkdirSync(inner);
+  write(path.join(notes, "sample.md"), `token ${FAKE_TOKEN}\n`);
+  const nested = parseArchiveConfig({ repo: inner, sources: [{ from: notes, to: "notes" }], allowSecrets: ["sample.md"] }, root);
+  const result = runArchive(nested, {}, log);
+  assert.equal(result.status, "committed");
+  assert.equal(result.commit?.message, "notes: sync 2 files (+2 ~0 -0)");
+  assert.deepEqual(git("ls-files", "inner").split("\n"), ["inner/notes/ideas.md", "inner/notes/sample.md"]);
+});

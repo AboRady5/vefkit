@@ -429,7 +429,7 @@ function archiveRepo(
     reportIndex(page, log);
     targets.push(INDEX);
   }
-  const staged = git.stage(config.repo, targets);
+  const staged = git.stage(config.repo, targets, plans.flatMap((p) => p.renamed ?? []));
 
   // 3. Scan the bytes that will be committed: the index, not the working tree, and
   //    planned files too. A source file can change between step 1 and the copy.
@@ -437,7 +437,7 @@ function archiveRepo(
     if (change.status === "D" || isAllowed(change.path)) continue;
     const file = path.join(config.repo, change.path);
     const generated = config.sources.some((s) => s.sessions && change.path.startsWith(`${s.to}/`));
-    const scan = scanFile(git.stagedBytes(config.repo, change.path), config.maxFileSize, !generated, rules, config.decodeDepth);
+    const scan = scanFile(git.stagedBytes(config.repo, `./${change.path}`), config.maxFileSize, !generated, rules, config.decodeDepth);
     result.suppressed += scan.suppressed;
     result.unscanned = result.unscanned.filter((u) => u.rel !== change.path);
     if (scan.unscanned) result.unscanned.push({ rel: change.path, reason: scan.unscanned });
@@ -451,6 +451,14 @@ function archiveRepo(
   }
   const letThrough = suppressedNotice(result.suppressed, options.secrets);
   if (letThrough) log(`${letThrough}.`);
+
+  // Shown with --quiet too: these files look archived and are not in git.
+  const ignored = git.ignoredFiles(config.repo, targets);
+  if (ignored.length) {
+    report(`! ${plural(ignored.length, "file")} copied but not committed, because a .gitignore rule matches:`);
+    printList(report, "!", ignored, options.verbose ?? false);
+    report('  Change the ignore rule in the archive repo, or add the files to "archive.exclude".');
+  }
 
   if (staged.length === 0) {
     log("No changes to commit.");

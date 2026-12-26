@@ -22,6 +22,22 @@ release notes can credit its author.
 
 ### Fixed
 
+- `vefkit archive`: on macOS and Windows, a file renamed only in case (`a.md` to
+  `A.md`) was deleted from the archive until the next run. It is now archived
+  under its new name.
+- `vefkit archive` no longer fails when a file in the source became a folder of
+  the same name.
+- `vefkit archive` names the files that a `.gitignore` rule in the archive repo
+  kept out of the commit. They were counted as copied and never reached git.
+- `vefkit archive` in a folder inside a larger repo applies `allowSecrets` to
+  the staged files and uses the right area in the commit message.
+- `vefkit init` refuses a folder that contains its archive target or is that
+  target, such as `vefkit init .`. `archive` could never run with that config.
+- `vefkit scan` lists a folder it cannot enter as not checked. It stopped with
+  exit code 3.
+- The GitHub Action warns when it found no file to scan, for example because
+  `actions/checkout` is missing, and explains an option and value written on
+  one line in `args`.
 - `vefkit lint`: the frontmatter reader accepts list items that start at the
   margin, a comment after a quoted value, and text that starts or ends on a line
   below its key. `skill/frontmatter` reported them as errors. By @mehmetalikaner in #277.

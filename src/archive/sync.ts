@@ -10,6 +10,7 @@ import {
   rmdirSync,
   utimesSync,
   writeFileSync,
+  type Stats,
 } from "node:fs";
 import path from "node:path";
 import { ConfigError, type ArchiveConfig, type ArchiveSource } from "../config.js";
@@ -47,6 +48,8 @@ export interface SourcePlan {
   coverage?: SessionCoverage;
   /** files to delete from the archive (mirror mode), relative to the repo */
   remove: string[];
+  /** the part of `remove` that comes back under a name git may take for the same file, e.g. `a.md` as `A.md` */
+  renamed?: string[];
   unchanged: number;
   skipped: SkippedEntry[];
 }
@@ -63,6 +66,19 @@ function isInside(child: string, parent: string): boolean {
   const rel = path.relative(parent, child);
   return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
 }
+
+/** Like lstat, but a path below a regular file is simply not there. */
+function lstatIfAny(file: string): Stats | undefined {
+  try {
+    return lstatSync(file, { throwIfNoEntry: false });
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOTDIR") return undefined;
+    throw err;
+  }
+}
+
+/** Equal for names that a file system may treat as one: macOS and Windows ignore case, macOS also Unicode form. */
+const foldName = (rel: string) => rel.normalize("NFC").toLowerCase();
 
 function sameContent(a: string, b: string): boolean {
   return readFileSync(a).equals(readFileSync(b));
@@ -246,6 +262,7 @@ export function planArchive(config: ArchiveConfig): SourcePlan[] {
     }
 
     const kept = new Set<string>();
+    const unchanged = new Map<string, PlannedFile>();
     walkSource(
       source.from,
       matcher,
@@ -254,7 +271,7 @@ export function planArchive(config: ArchiveConfig): SourcePlan[] {
         kept.add(rel);
         const dest = path.join(destRoot, rel);
         const file: PlannedFile = { rel: `${source.to}/${rel}`, src: abs, dest, size };
-        const destStat = lstatSync(dest, { throwIfNoEntry: false });
+        const destStat = lstatIfAny(dest);
         if (!destStat) {
           plan.add.push(file);
         } else if (!destStat.isFile()) {
@@ -263,7 +280,7 @@ export function planArchive(config: ArchiveConfig): SourcePlan[] {
           destStat.size === size &&
           (Math.abs(destStat.mtimeMs - mtimeMs) < 2 || sameContent(abs, dest))
         ) {
-          plan.unchanged++;
+          unchanged.set(file.rel, file);
         } else {
           plan.modify.push(file);
         }
@@ -275,11 +292,27 @@ export function planArchive(config: ArchiveConfig): SourcePlan[] {
     );
 
     if (config.mirror) {
-      for (const rel of listFiles(destRoot)) {
-        if (!kept.has(rel)) plan.remove.push(`${source.to}/${rel}`);
+      const present = new Set(listFiles(destRoot));
+      const renames = new Map([...kept].filter((rel) => !present.has(rel)).map((rel) => [foldName(rel), rel]));
+      for (const old of present) {
+        if (kept.has(old)) continue;
+        plan.remove.push(`${source.to}/${old}`);
+        // Where the file system ignores case, a file renamed from `a.md` to
+        // `A.md` was found under its old name above. Deleting that name would
+        // delete the file, so it is copied again under the new one.
+        const rel = renames.get(foldName(old));
+        if (rel === undefined || !lstatIfAny(path.join(destRoot, rel))) continue;
+        const now = `${source.to}/${rel}`;
+        const file = unchanged.get(now) ?? plan.modify.find((f) => f.rel === now);
+        if (!file) continue;
+        unchanged.delete(now);
+        plan.modify = plan.modify.filter((f) => f !== file);
+        plan.add.push(file);
+        (plan.renamed ??= []).push(`${source.to}/${old}`);
       }
       plan.remove.sort();
     }
+    plan.unchanged = unchanged.size;
     return plan;
   });
 }
@@ -355,7 +388,7 @@ function firstSymlinkBelow(repo: string, target: string): string | undefined {
   for (const segment of rel.split(path.sep)) {
     if (!segment) continue;
     current = path.join(current, segment);
-    if (lstatSync(current, { throwIfNoEntry: false })?.isSymbolicLink()) return current;
+    if (lstatIfAny(current)?.isSymbolicLink()) return current;
   }
   return undefined;
 }
@@ -400,8 +433,12 @@ export function applyPlan(config: ArchiveConfig, plans: readonly SourcePlan[]): 
       pruneEmptyDirs(path.dirname(abs), destRoot);
     }
     for (const file of [...plan.add, ...plan.modify]) {
-      const destStat = lstatSync(file.dest, { throwIfNoEntry: false });
+      const destStat = lstatIfAny(file.dest);
       if (destStat && !destStat.isFile()) rmSync(file.dest, { recursive: true, force: true });
+      // a file whose name is a folder in the source now; without mirror it is still there
+      for (let dir = path.dirname(file.dest); dir !== destRoot && isInside(dir, destRoot); dir = path.dirname(dir)) {
+        if (lstatIfAny(dir)?.isFile()) rmSync(dir);
+      }
       mkdirSync(path.dirname(file.dest), { recursive: true });
       if (file.content) {
         // Use exactly the bytes that passed the scan, even if a live session grew.

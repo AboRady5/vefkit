@@ -463,6 +463,8 @@ Built in, no configuration needed:
   `*.psd`, `*.zip`, `*.tar`, `*.tgz`, `*.bz2`, `*.xz`, `*.7z`, `*.rar`, `*.dmg`
 - **Raw transcripts:** `*.jsonl`, `*.jsonl.gz`
 - Anything larger than `maxFileSize`, `.DS_Store`
+- **What the archive repo's own `.gitignore` matches** is copied but git leaves it
+  out of the commit. Each run names those files, with `--quiet` too.
 - **Symlinks:** never followed. On the source side a symlink is skipped and
   counted on the plan line next to excluded files (`--verbose` names each one).
   In the archive repo, vefkit refuses to write or delete through a symlink: if

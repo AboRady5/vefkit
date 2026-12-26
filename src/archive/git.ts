@@ -178,14 +178,19 @@ export interface StagedChange {
   path: string;
 }
 
-/** Stages everything under `paths` (additions, edits and deletions). */
-export function stage(repo: string, paths: readonly string[]): StagedChange[] {
+/**
+ * Stages everything under `paths` (additions, edits and deletions). `renamed`
+ * are old names that git would keep for a file whose name changed only in case.
+ */
+export function stage(repo: string, paths: readonly string[], renamed: readonly string[] = []): StagedChange[] {
   const known = paths.filter(
     (p) => existsSync(path.join(repo, p)) || git(repo, ["ls-files", "-z", "--", p]).length > 0,
   );
   if (known.length === 0) return [];
+  if (renamed.length) git(repo, ["update-index", "--force-remove", "-z", "--stdin"], renamed.map((p) => `${p}\0`).join(""));
   git(repo, ["add", "-A", "--", ...known]);
-  const out = git(repo, ["diff", "--cached", "--name-status", "--no-renames", "-z", "--", ...known]);
+  // --relative: the archive can be a folder inside a larger repo
+  const out = git(repo, ["diff", "--cached", "--relative", "--name-status", "--no-renames", "-z", "--", ...known]);
   const parts = out.split("\0").filter(Boolean);
   const changes: StagedChange[] = [];
   for (let i = 0; i + 1 < parts.length; i += 2) {
@@ -194,6 +199,12 @@ export function stage(repo: string, paths: readonly string[]): StagedChange[] {
     changes.push({ status, path: parts[i + 1]! });
   }
   return changes;
+}
+
+/** Files under `paths` that git leaves out of every commit because an ignore rule matches them. */
+export function ignoredFiles(repo: string, paths: readonly string[]): string[] {
+  if (paths.length === 0) return [];
+  return git(repo, ["ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--", ...paths]).split("\0").filter(Boolean);
 }
 
 /** The bytes git would commit for a staged path (`git show :path`, from the index, not the working tree). */
@@ -266,10 +277,26 @@ export function unstage(repo: string, paths: readonly string[]): void {
   }
 }
 
+/**
+ * True when the index holds changes under `paths` and no others, so that a plain
+ * `git commit` records exactly those. False in the middle of a merge, cherry-pick
+ * or revert, which a plain commit would conclude.
+ */
+function onlyStaged(repo: string, paths: readonly string[]): boolean {
+  const dir = gitDir(repo);
+  if (["MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD"].some((name) => existsSync(path.join(dir, name)))) return false;
+  const names = (...args: string[]) =>
+    git(repo, ["diff", "--cached", "--name-only", "--no-renames", "--no-relative", "-z", ...args]);
+  return names() === names("--", ...paths);
+}
+
 /** Commits only the given paths and returns the short hash. */
 export function commit(repo: string, message: string, paths: readonly string[], time?: number): string {
   const date = time === undefined || process.env.GIT_AUTHOR_DATE ? [] : ["--date=" + new Date(time).toISOString()];
-  git(repo, ["commit", "-q", ...date, "-m", message, "--", ...paths]);
+  // With paths, git reads the working tree again. That fails for a file that
+  // became a folder and for a name that changed only in case, so the paths are
+  // given only when something else is staged as well.
+  git(repo, ["commit", "-q", ...date, "-m", message, ...(onlyStaged(repo, paths) ? [] : ["--", ...paths])]);
   return git(repo, ["log", "-1", "--format=%h"]).trim();
 }
 
