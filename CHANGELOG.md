@@ -41,6 +41,9 @@ release notes can credit its author.
 - `vefkit lint`: the frontmatter reader accepts list items that start at the
   margin, a comment after a quoted value, and text that starts or ends on a line
   below its key. `skill/frontmatter` reported them as errors. By @mehmetalikaner in #277.
+- `mcp/unpinned-package` reads every `-p`/`--package` of `npx` (a pinned first
+  package hid an unpinned second one), and `settings/hook-matcher-ignored`
+  treats a matcher of only spaces as empty.
 
 ## [0.2.1] - 2026-12-27
 

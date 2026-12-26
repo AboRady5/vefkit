@@ -17,16 +17,27 @@ const LAUNCHERS: Readonly<Record<string, { valueFlags: readonly string[]; packag
 const NOT_A_REGISTRY_NAME = /^[./~\\]|^[A-Za-z]:[\\/]|^[a-z][a-z0-9+.-]*:|\$\{|\.(?:tgz|tar\.gz|whl|js|mjs|cjs|py)$/i;
 const EXACT_VERSION = /^v?\d+\.\d+(?:\.\d+)?(?:[-+.][0-9A-Za-z.+-]+)?$/;
 
-/** The package a launcher is asked to run: the value of its package flag, else the first argument that is not a flag. */
-export function launchedPackage(launcher: string, args: readonly string[]): string | undefined {
+/**
+ * The packages a launcher is asked to install: every value of its package flag
+ * (`npx -p a -p b cmd` installs both), else the first argument that is not a flag.
+ */
+export function launchedPackages(launcher: string, args: readonly string[]): string[] {
   const flags = LAUNCHERS[launcher];
-  if (!flags) return undefined;
+  if (!flags) return [];
+  const named: string[] = [];
   let positional: string | undefined;
   for (let i = 0; i < args.length; i++) {
     const arg = args[i]!;
-    if (arg === "--") return positional ?? args[i + 1];
+    if (arg === "--") {
+      positional ??= args[i + 1];
+      break;
+    }
     const [name, inline] = arg.startsWith("--") && arg.includes("=") ? [arg.slice(0, arg.indexOf("=")), arg.slice(arg.indexOf("=") + 1)] : [arg, undefined];
-    if (flags.packageFlags.includes(name)) return inline ?? args[i + 1];
+    if (flags.packageFlags.includes(name)) {
+      const value = inline ?? args[++i];
+      if (value !== undefined) named.push(value);
+      continue;
+    }
     if (flags.valueFlags.includes(name)) {
       if (inline === undefined) i++;
       continue;
@@ -34,7 +45,13 @@ export function launchedPackage(launcher: string, args: readonly string[]): stri
     if (arg.startsWith("-")) continue;
     positional ??= arg;
   }
-  return positional;
+  if (named.length) return named;
+  return positional === undefined ? [] : [positional];
+}
+
+/** The first of `launchedPackages`, or undefined when the launcher installs nothing. */
+export function launchedPackage(launcher: string, args: readonly string[]): string | undefined {
+  return launchedPackages(launcher, args)[0];
 }
 
 /** True when the specifier names one exact version (`pkg@1.2.3`, `@scope/pkg@1.2.3`, `pkg==1.2.3`). */
@@ -73,11 +90,12 @@ export const unpinnedPackage: LintRule = {
       const argsNode = member(server.value, "args")?.value;
       const args = stringArgs(argsNode);
       if (!args || !argsNode) continue;
-      const spec = launchedPackage(launcher, args);
-      if (spec === undefined || !spec.trim() || NOT_A_REGISTRY_NAME.test(spec) || isPinned(spec)) continue;
-      const name = spec.replace(/(?!^)@[^@/]*$/, "").replace(/\s*[=<>~!^].*$/, "");
-      const example = launcher === "uvx" ? `${name}==<version>` : `${name}@<version>`;
-      findings.push(at(file, argsNode.start, `server "${server.key}": ${launcher} runs "${spec}" without an exact version; pin it (${example}) so a new release is not run unread`));
+      for (const spec of launchedPackages(launcher, args)) {
+        if (!spec.trim() || NOT_A_REGISTRY_NAME.test(spec) || isPinned(spec)) continue;
+        const name = spec.replace(/(?!^)@[^@/]*$/, "").replace(/\s*[=<>~!^].*$/, "");
+        const example = launcher === "uvx" ? `${name}==<version>` : `${name}@<version>`;
+        findings.push(at(file, argsNode.start, `server "${server.key}": ${launcher} runs "${spec}" without an exact version; pin it (${example}) so a new release is not run unread`));
+      }
     }
     return findings;
   },

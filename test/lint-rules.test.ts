@@ -390,7 +390,11 @@ test("security/pipe-to-shell follows a download through tee, and leaves other pi
 });
 
 test("mcp/unpinned-package reads the package from the launcher's arguments", async () => {
-  const { isPinned, launchedPackage } = await import("../src/lint/rules/mcp-packages.js");
+  const { isPinned, launchedPackage, launchedPackages } = await import("../src/lint/rules/mcp-packages.js");
+  // every -p installs a package: a pinned first one must not hide an unpinned second
+  assert.deepEqual(launchedPackages("npx", ["-p", "typescript@5.4.5", "-p", "pkg", "pkg"]), ["typescript@5.4.5", "pkg"]);
+  assert.deepEqual(launchedPackages("npx", ["-y"]), []);
+  assert.deepEqual(launchedPackages("npx", ["--package"]), []);
   assert.equal(launchedPackage("npx", ["-y", "pkg", "--port", "1"]), "pkg");
   assert.equal(launchedPackage("npx", ["--package", "@s/tools@1.0.0", "serve"]), "@s/tools@1.0.0");
   assert.equal(launchedPackage("npx", ["--package=@s/tools", "serve"]), "@s/tools");

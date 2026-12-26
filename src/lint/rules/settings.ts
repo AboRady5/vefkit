@@ -172,7 +172,7 @@ export const hookMatcherIgnored: LintRule = {
         if (group.type !== "object") continue;
         const matcher = member(group, "matcher")?.value;
         // "" and "*" mean "every occurrence", which is what happens anyway
-        if (matcher?.type !== "string" || matcher.value === "" || matcher.value === "*") continue;
+        if (matcher?.type !== "string" || matcher.value.trim() === "" || matcher.value.trim() === "*") continue;
         findings.push(at(file, matcher.start, `${key} has no matcher support: "${redactText(matcher.value)}" is ignored and these hooks run on every ${key}`));
       }
     }
