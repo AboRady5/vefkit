@@ -787,3 +787,21 @@ test("scan - a vefkit-allow comment on a standard input line is honoured", async
   const { code } = await runStdin(dir, piped(`token: ${FAKE_TOKEN} // vefkit-allow\n`));
   assert.equal(code, 0);
 });
+
+test(
+  "a folder that cannot be entered is listed as not checked",
+  { skip: process.platform === "win32" || process.getuid?.() === 0 ? "needs mode bits that apply to this user" : false },
+  async () => {
+    const dir = fixture();
+    const closed = path.join(dir, "notes");
+    chmodSync(closed, 0o000);
+    try {
+      const { code, lines } = await run(dir, ["notes"]);
+      assert.equal(code, 0);
+      assert.match(lines.join("\n"), /1 path not checked/);
+      assert.match(lines.join("\n"), /could not read \(EACCES\)/);
+    } finally {
+      chmodSync(closed, 0o755);
+    }
+  },
+);

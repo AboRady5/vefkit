@@ -134,10 +134,11 @@ export function scanClaudePermissions(
   let suppressed = 0;
   for (const rel of CLAUDE_SETTINGS_FILES) {
     const abs = path.join(folder, rel);
-    const stat = statSync(abs, { throwIfNoEntry: false });
-    if (!stat || !stat.isFile() || stat.size > MAX_CLAUDE_SETTINGS_SIZE) continue;
     let buf: Buffer;
     try {
+      // stat throws too when a folder above the file cannot be entered
+      const stat = statSync(abs, { throwIfNoEntry: false });
+      if (!stat || !stat.isFile() || stat.size > MAX_CLAUDE_SETTINGS_SIZE) continue;
       buf = readFileSync(abs);
     } catch {
       continue;
